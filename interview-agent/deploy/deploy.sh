@@ -126,6 +126,23 @@ docker compose build vectordb
 docker compose build app
 docker compose up -d
 
+# The bootstrap container may still be serving its HTTP-only configuration.
+if [ "$FIRST_TIME" = true ]; then
+    docker compose exec -T nginx nginx -t
+    docker compose exec -T nginx nginx -s reload
+fi
+
+if [[ -d /run/systemd/system && $EUID -eq 0 ]]; then
+    # Allow the nginx master and its HTTPS workers to finish starting.
+    for attempt in {1..15}; do
+        if (: > /dev/tcp/127.0.0.1/443) 2>/dev/null; then break; fi
+        sleep 1
+    done
+    bash "$SCRIPT_DIR/install-cert-reload.sh"
+else
+    echo "Warning: schedule nginx/check-certificate.sh on the Docker host to activate renewed certificates." >&2
+fi
+
 echo ""
 echo "=== Done ==="
 echo "App is running at https://$SSL_DOMAIN"

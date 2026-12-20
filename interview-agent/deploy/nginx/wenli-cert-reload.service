@@ -1,0 +1,12 @@
+[Unit]
+Description=Check and reload the Wenli nginx certificate
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/libexec/wenli-cert-reload
+TimeoutStartSec=60
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
