@@ -118,6 +118,16 @@ bash deploy.sh
 
 ## 8. 部署后验证
 
+- 在 systemd 宿主机确认 `wenli-cert-reload.timer` 已启用，并检查一次实际 HTTPS 连接。仅更新证书任务时，可在部署目录执行 `sudo bash install-cert-reload.sh`，无需构建业务镜像。
+
+```bash
+systemctl is-enabled wenli-cert-reload.timer
+systemctl list-timers --all wenli-cert-reload.timer
+sudo systemctl start wenli-cert-reload.service
+sudo journalctl -u wenli-cert-reload.service -n 10 --no-pager
+curl -fsS --max-time 15 -o /dev/null -w '%{http_code}\n' https://你的域名/
+```
+
 - 首页可访问。
 - 登录、退出、重新登录正常。
 - 面试配置流程可进入。

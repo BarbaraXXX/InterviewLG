@@ -7,7 +7,7 @@
 连续追问 · 可控问题预算 · 手撕代码 · 完整过程回看
 
 [![CI](https://github.com/BarbaraXXX/InterviewLG/actions/workflows/ci.yml/badge.svg)](https://github.com/BarbaraXXX/InterviewLG/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-v1.14.1-blue)](docs/git-version-history.md)
+[![Version](https://img.shields.io/badge/version-v1.14.2-blue)](docs/git-version-history.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Node](https://img.shields.io/badge/Node.js-22.13+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -183,7 +183,22 @@ bash deploy.sh
 
 > VectorDB 会校验运行时 embedding Provider、模型与维度是否和题库索引一致。不一致时健康检查和检索接口会返回 503，避免把错误召回结果注入面试上下文。
 
-部署完成后访问 `https://你的域名`，证书由 certbot 容器每 12 小时自动续期。
+部署完成后访问 `https://你的域名`。Certbot 容器每 12 小时检查是否需要续签。使用 systemd 的 Linux 服务器以 root 执行 `deploy.sh` 时还会安装证书检查定时器。
+
+### 已部署站点启用证书自动重载
+
+拉取新代码后，可在 Docker 宿主机单独安装或更新定时任务。安装会立即检查一次，并为现有 Certbot 容器设置自动重启策略，无需重建应用镜像。
+
+```bash
+cd interview-agent/deploy
+sudo bash install-cert-reload.sh
+systemctl list-timers --all wenli-cert-reload.timer
+sudo journalctl -u wenli-cert-reload.service -n 20 --no-pager
+```
+
+任务每 5 分钟从 `interview-agent-nginx` 读取单域名配置及公开证书链，用宿主机的 OpenSSL 校验域名、有效期和信任链，再通过带 SNI 的本机 443 端口握手比对证书指纹。发现差异后执行 `nginx -t`，通过后发送平滑重载信号，用新连接再次验证。失败会记录到系统日志，下轮重试。
+
+安装副本位于 `/usr/local/libexec/wenli-cert-reload`，更新脚本后需重新安装。若需停用，执行 `sudo systemctl disable --now wenli-cert-reload.timer`。没有 systemd 的主机可用现有调度器每 5 分钟执行 `bash nginx/check-certificate.sh`，运行账号需要有 Docker 权限。
 
 ### 更新部署
 
@@ -248,13 +263,13 @@ chmod 750 /path/to/InterviewLG/data
 <details>
 <summary><b>证书已存在但 nginx 不加载</b></summary>
 
-可能是 archive 目录为空导致符号链接断掉，重新签发：
+先检查容器内的证书和任务日志。如果磁盘证书有效，手动触发一次检查即可。若磁盘证书本身已经过期，请先检查 Certbot 日志和 HTTP 验证路径，再通过容器执行续期。
 
 ```bash
-docker compose run --rm certbot certbot certonly --force-renewal \
-    --webroot --webroot-path /var/www/certbot \
-    -d 你的域名 --email 你的邮箱 --agree-tos --no-eff-email
-docker compose restart nginx
+sudo docker compose exec -T certbot certbot certificates
+sudo docker compose logs --tail=50 certbot
+sudo systemctl start wenli-cert-reload.service
+sudo journalctl -u wenli-cert-reload.service -n 20 --no-pager
 ```
 </details>
 

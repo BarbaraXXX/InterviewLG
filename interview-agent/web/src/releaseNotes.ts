@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: '2026-12-20',
+    title: 'HTTPS 证书自动更新',
+    items: [
+      '修复证书续签后，网站可能仍使用旧证书的问题。',
+      '新增定时检查。发现新证书后先校验域名、证书链和 Nginx 配置，再平滑重载并确认新连接已使用新证书。',
+      '无需重新登录，面试流程和历史记录不受影响。',
+    ],
+  },
+  {
     date: '2026-08-24',
     title: '连续追问动效与编辑式首页',
     items: [
